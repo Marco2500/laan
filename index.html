@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LånDBA Mini</title>
+<style>
+  body { font-family: Arial, sans-serif; margin:0; padding:0; background:#f4f4f4; }
+  header { background:#0077cc; color:white; padding:1rem; text-align:center; }
+  .container { max-width: 900px; margin: 20px auto; padding: 0 1rem; }
+  input, textarea { width: 100%; padding:0.5rem; margin-bottom:10px; border-radius:5px; border:1px solid #ccc; }
+  button { padding:0.5rem 1rem; border:none; border-radius:5px; background:#0077cc; color:white; cursor:pointer; margin-right:5px; }
+  button:hover { background:#005fa3; }
+  .item { background:white; padding:10px; margin-bottom:15px; border-radius:8px; box-shadow:0 2px 5px rgba(0,0,0,0.1); }
+  .item h3 { margin:5px 0; }
+  .status { font-size:0.9rem; margin-top:5px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>LånDBA Mini</h1>
+</header>
+
+<div class="container">
+
+  <h2>Opret låneopslag</h2>
+  <input type="text" id="title" placeholder="Titel">
+  <input type="text" id="category" placeholder="Kategori">
+  <input type="text" id="owner" placeholder="Dit navn">
+  <button onclick="addItem()">Opret opslag</button>
+
+  <h2>Tilgængelige ting</h2>
+  <div id="itemsList"></div>
+
+</div>
+
+<script>
+  // Hent opslag fra localStorage
+  let items = JSON.parse(localStorage.getItem('loanItems') || '[]');
+
+  function saveItems() {
+    localStorage.setItem('loanItems', JSON.stringify(items));
+  }
+
+  function addItem() {
+    const title = document.getElementById('title').value.trim();
+    const category = document.getElementById('category').value.trim();
+    const owner = document.getElementById('owner').value.trim();
+    if(!title || !category || !owner){ alert("Udfyld alle felter!"); return; }
+
+    items.push({ title, category, owner, status: "Tilgængelig", borrower: "" });
+    saveItems();
+    renderItems();
+    document.getElementById('title').value = '';
+    document.getElementById('category').value = '';
+    document.getElementById('owner').value = '';
+  }
+
+  function requestLoan(index) {
+    const borrower = prompt("Indtast dit navn for at låne:");
+    if(!borrower) return;
+
+    if(items[index].status !== "Tilgængelig"){
+      alert("Tingen er allerede lånt!");
+      return;
+    }
+
+    // Marker som ventende på ejerens godkendelse
+    items[index].status = "Venter på godkendelse";
+    items[index].borrower = borrower;
+    saveItems();
+    renderItems();
+
+    // Pop op besked til låner
+    alert(`Du har nu spurgt om at låne "${items[index].title}"`);
+  }
+
+  function acceptLoan(index) {
+    if(confirm(`Accepter lånet til ${items[index].borrower}?`)) {
+      items[index].status = "Lånt ud";
+      saveItems();
+      renderItems();
+    }
+  }
+
+  function returnLoan(index) {
+    if(confirm(`Er "${items[index].title}" nu afleveret?`)) {
+      items[index].status = "Tilgængelig";
+      items[index].borrower = "";
+      saveItems();
+      renderItems();
+    }
+  }
+
+  function removeItem(index) {
+    if(confirm(`Vil du fjerne opslaget "${items[index].title}"?`)) {
+      items.splice(index, 1);
+      saveItems();
+      renderItems();
+    }
+  }
+
+  function renderItems() {
+    const list = document.getElementById('itemsList');
+    list.innerHTML = "";
+    items.forEach((item, index) => {
+      const div = document.createElement('div');
+      div.className = "item";
+      let buttons = "";
+
+      if(item.status === "Tilgængelig") {
+        buttons += `<button onclick="requestLoan(${index})">Lån</button>`;
+      } else if(item.status === "Venter på godkendelse") {
+        buttons += `<button onclick="acceptLoan(${index})">Accepter lånet</button>`;
+      } else if(item.status === "Lånt ud") {
+        buttons += `<button onclick="returnLoan(${index})">Giv tilbage</button>`;
+      }
+
+      // Fjern-knap vises altid, så ejeren kan slette opslaget
+      buttons += `<button onclick="removeItem(${index})">Fjern</button>`;
+
+      div.innerHTML = `
+        <h3>${item.title}</h3>
+        <p>Kategori: ${item.category}</p>
+        <p>Udlejer: ${item.owner}</p>
+        <p class="status">Status: ${item.status}${item.borrower ? " (Låner: " + item.borrower + ")" : ""}</p>
+        ${buttons}
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  renderItems();
+</script>
+
+</body>
+</html>
